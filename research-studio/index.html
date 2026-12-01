@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f7f1" />
+    <meta name="description" content="以真实房间尺寸搭建的混合现实个人科研工作室" />
+    <title>个人科研工作室 · Room Studio</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark" aria-hidden="true"
+          ><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path
+              d="m4 10 12-7 12 7v13l-12 7-12-7zM4 10l12 7 12-7M16 17v13M10 13l12-7M10 13v8l6 3"
+            /></svg></span
+        ><strong>Room Studio</strong><span class="brand-divider">/</span
+        ><span class="brand-page">空间工作台</span>
+      </div>
+      <button class="primary" id="xr">进入 MR <span aria-hidden="true">↗</span></button>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <div class="eyebrow"><i></i> MR PERSONAL RESEARCH STUDIO</div>
+          <h1>个人科研工作室</h1>
+        </div>
+        <button class="cal-btn" id="cal">
+          <span class="sliders" aria-hidden="true">☷</span> 空间校准
+        </button>
+      </div>
+      <div class="layout">
+        <section class="stage card" aria-label="空间预览">
+          <div class="stage-top">
+            <div class="stage-title">
+              <b class="status-dot"></b><span id="stage-title">空间模型</span>
+            </div>
+            <div class="seg" id="views">
+              <button data-view="3d" aria-pressed="true">三维</button
+              ><button data-view="entry" aria-pressed="false">门口视角</button
+              ><button data-view="plan" aria-pressed="false">平面</button>
+            </div>
+          </div>
+          <div id="viewport">
+            <div id="scene"></div>
+            <div id="plan" hidden></div>
+          </div>
+          <div class="stage-bottom">
+            <span id="hint">拖动旋转 · 滚轮缩放</span
+            ><button id="reset-view" title="还原视角" aria-label="还原视角">⟲</button>
+          </div>
+        </section>
+        <aside class="card" id="inspector" aria-label="工作室控制"></aside>
+      </div>
+      <div class="metrics">
+        <div><small>房间宽度</small><strong id="mw"></strong><span>m</span></div>
+        <div><small>房间长度</small><strong id="ml"></strong><span>m</span></div>
+        <div><small>暂定净高</small><strong id="mh"></strong><span>m</span></div>
+        <div><small>矩形面积</small><strong id="ma"></strong><span>m²</span></div>
+      </div>
+      <p class="foot">家具位置按照片估放。房间长宽沿用参考户型，门和衣柜的位置待核实。</p>
+    </main>
+    <dialog id="dialog">
+      <div id="dialog-body"></div>
+      <button class="plain dialog-close" id="close-dialog">关闭</button>
+    </dialog>
+    <div role="status" id="toast"></div>
+    <script defer src="studio.bundle.js"></script>
+  </body>
+</html>

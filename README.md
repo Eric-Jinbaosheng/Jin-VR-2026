@@ -1,3 +1,7 @@
+# MR Personal Research Studio
+
+Explore a room-scale personal research studio in the browser or align its virtual equipment to a real desk in WebXR. Open [the studio](research-studio/index.html) from the running course server. [Dimensions, controls and headset setup](research-studio/README.md).
+
 # HW9 — Neon City Spatial Design Studio
 
 Control a miniature city in mixed reality with a Mac keyboard and trackpad. The real-device demo shows gaze selection on a Quest 3S, height edits, and horizontal movement.

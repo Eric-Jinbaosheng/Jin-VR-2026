@@ -1,0 +1,12 @@
+{
+  "name": "mr-personal-research-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --target=es2020 --format=iife --minify --legal-comments=inline --outfile=studio.bundle.js",
+    "test": "node --test src/model.test.js"
+  },
+  "dependencies": { "three": "0.174.0" },
+  "devDependencies": { "esbuild": "0.25.12" }
+}
