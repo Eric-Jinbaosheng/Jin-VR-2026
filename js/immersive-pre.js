@@ -1109,6 +1109,7 @@ function onXRFrame(t, frame) {
         : inlineViewerHelper.referenceSpace;
     let pose = frame.getViewerPose(refSpace);
     clay.pose = pose;
+    clay.xrFrame = session.isImmersive ? frame : null;
 
     session.requestAnimationFrame(onXRFrame);
 

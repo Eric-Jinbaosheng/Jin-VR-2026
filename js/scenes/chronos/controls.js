@@ -1,0 +1,319 @@
+// Small desktop panel like the other homework scenes. The same actions are
+// available in VR on Clay squares selected with ControllerBeam.
+import * as cg from '../../render/core/cg.js';
+import { hint, seek, target, clamp, pause } from './game.js';
+import { station, white, dark, steel, orange, pi } from './bay.js';
+
+function choices(g) {
+   if (g.mode === 'MENU') return ['story', 'demo', 'jump', 'example'];
+   if (g.mode === 'COMPLETE')
+      return g.failed ? ['replay', 'original', 'retry', 'home'] : ['replay', 'retry', 'home'];
+   if (g.mode === 'PAUSED') {
+      if (g.before === 'RECORD') return ['resume', 'redo', 'retry'];
+      return ['dock', 'before', 'watch', 'A', 'B', g.selected ? 'confirm' : 'resume', 'redo', 'back', 'retry'];
+   }
+   if (g.mode === 'SAVED' || g.mode === 'READY A' || g.mode === 'READY B') return ['confirm', 'home'];
+   if (g.delay > 0) return [];
+   return ['pause', 'home'];
+}
+const names = {
+   story: 'Story',
+   demo: 'Demo',
+   jump: 'Jump to miss',
+   example: 'Sample A',
+   pause: 'Freeze',
+   resume: 'Resume',
+   before: 'Before exit',
+   dock: 'At dock',
+   watch: 'Watch',
+   A: 'Take A',
+   B: 'Take B',
+   confirm: 'Confirm',
+   back: 'Cancel',
+   redo: 'Redo',
+   home: 'Menu',
+   retry: 'Retry',
+   replay: 'Replay',
+   original: 'Original',
+};
+
+export function controls(g, root, people, input, send) {
+   const header = document.getElementById('header');
+   const visibility = header.style.visibility;
+   const ui = document.createElement('section');
+   ui.id = 'chronos';
+   ui.style.cssText =
+      'position:fixed;z-index:8;bottom:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;text-align:center;background:#081726ed;color:#e0f7ff;border:1px solid #6fcde1;border-radius:9px;padding:10px 15px;font:14px system-ui';
+   ui.innerHTML =
+      '<b style="color:#75f1ff">CHRONOS · BAY 01</b> &nbsp; <span></span><div style="margin:6px 0"></div><input type="range" aria-label="Rewind" min="0" step="1" style="width:95%"><br><small></small>';
+   document.body.appendChild(ui);
+   const slider = ui.querySelector('input'),
+      row = ui.querySelector('div');
+   slider.oninput = () => seek(g, +slider.value);
+   slider.onchange = () => slider.blur();
+   const keys = {};
+   let drag,
+      turnAngle,
+      turnTick,
+      lastMenu = '',
+      items = [],
+      hidden = false;
+   const menu = root.add(),
+      pads = [];
+   for (let i = 0; i < 9; i++) {
+      const group = menu.add();
+      const node = group.add('square').scale(0.104, 0.039, 1).color(steel).dull();
+      const text = group.add('label').info(' ').color(white).dull();
+      pads.push({ group, node, text });
+   }
+   const echoHit = root.add('square').opacity(0);
+   const leverHit = people.lever.add('square').turnX(-0.5).scale(0.14, 0.08, 1).opacity(0);
+   const buttonHit = {};
+   for (const role of ['A', 'B'])
+      buttonHit[role] = people.buttons[role]
+         .add('square')
+         .move(0, 0.054, 0)
+         .turnX(-pi / 2)
+         .scale(0.104, 0.104, 1)
+         .opacity(0);
+
+   function update(vr, ready) {
+      ui.hidden = vr || hidden;
+      const w = g.world,
+         k = w.tick;
+      const t = (Math.max(0, k) / 60).toFixed(1);
+      const message = (g.example ? 'Sample · ' : '') + g.role + ' · ' + t + ' s · ' + hint(g);
+      ui.querySelector('span').textContent = message;
+      slider.hidden = g.mode !== 'PAUSED' || g.before === 'RECORD';
+      slider.nextElementSibling.hidden = slider.hidden;
+      if (!slider.hidden) {
+         slider.max = Math.max(0, g.frames.length - 1);
+         slider.value = g.cursor;
+      }
+      let help = 'Enter · Confirm     /     H · Hide controls';
+      if (g.mode === 'MENU')
+         help = 'Story · Record both stations     /     Demo · Rewind a miss     /     H · Hide menus';
+      if (g.mode === 'DEMO') help = 'Sample recording · Watch the car and the claw. The watch opens on a miss.';
+      if (g.mode === 'PAUSED')
+         help =
+            g.before === 'RECORD'
+               ? 'F · Resume recording'
+               : 'J · At dock   /   Arrows · Scrub   /   A or B · Choose   /   Enter · Take over   /   Esc · Cancel';
+      if (g.mode === 'RECORD' || g.mode === 'LIVE' || g.mode === 'READY B') {
+         const [x, y, z] = input.claw;
+         const offset = w.owner === 'RACK' ? Math.hypot(x - 0.66, z + 0.48) : Math.hypot(x, z);
+         help =
+            g.role === 'A'
+               ? 'V · Wave   /   W · Push lever   /   F · Freeze'
+               : 'Drag or arrows · Move   /   Q ↓ E ↑   /   Space · Grip   /   Offset ' +
+                 Math.round(100 * offset) +
+                 ' cm   /   Height ' +
+                 Math.round((y - 1.225) * 100) +
+                 ' cm';
+      }
+      if (g.mode === 'COMPLETE')
+         help = 'Delivered in ' + (w.delivered / 60).toFixed(1) + ' s · Corrections ' + g.edits;
+      ui.querySelector('small').textContent = help;
+      const list = choices(g);
+      const key = list.join(',') + g.mode + g.selected;
+      if (lastMenu !== key) {
+         items = list;
+         row.innerHTML = '';
+         for (const [i, id] of items.entries()) {
+            const b = document.createElement('button');
+            let text = names[id];
+            if (id === 'confirm')
+               text = { 'READY A': 'Record A', 'READY B': 'Start B', SAVED: 'Switch to B' }[g.mode] || text;
+            b.textContent = text;
+            b.style.cssText =
+               'margin:2px;border-radius:4px;padding:5px 10px;cursor:pointer;border:1px solid #7c9db1;background:#173148;color:white';
+            if (id === g.selected || id === 'confirm' || id === 'story') b.style.background = '#ac5119';
+            b.onclick = () => {
+               b.blur();
+               send(id);
+            };
+            row.appendChild(b);
+            const title = id === 'jump' ? 'Skip' : text;
+            pads[i].text
+               .info(title)
+               .identity()
+               .move(0, 0, 0.004)
+               .scale(Math.min(0.025, 0.184 / title.length));
+         }
+         lastMenu = key;
+      }
+      // Keep the controls to the side while the player aims at the socket.
+      menu.setMatrix(station(g.role));
+      if (items[0] === 'pause') menu.move(-0.55, 1.25, -0.82).turnY(0.54);
+      else if (g.mode === 'PAUSED') menu.move(0.73, 1.59, -0.84).turnY(-0.72);
+      else menu.move(0, 1.15, -0.8);
+      for (let i = 0; i < pads.length; i++) {
+         const cols = items.length > 4 ? 3 : Math.max(1, items.length);
+         pads[i].group
+            .identity()
+            .move(((i % cols) - (cols - 1) / 2) * 0.232, 0.1 - 0.092 * Math.floor(i / cols), 0)
+            .turnX(-0.39)
+            .scale(vr && ready && i < items.length ? 1 : 0);
+      }
+      echoHit
+         .setMatrix(station(g.role === 'A' ? 'B' : 'A'))
+         .move(0, 1.34, -0.05)
+         .scale(0.31, 0.42, 1);
+   }
+   function hover(hit) {
+      let selected = '';
+      for (let i = 0; i < items.length; i++) {
+         const over = hit(pads[i].node);
+         if (over) selected = items[i];
+         pads[i].node.color(over || g.selected === items[i] ? orange : dark);
+      }
+      if (selected) return selected;
+      if (g.mode === 'PAUSED' && !g.dial && hit(echoHit)) return g.role === 'A' ? 'B' : 'A';
+      if (['READY A', 'READY B'].includes(g.mode) && hit(buttonHit[g.role])) return 'confirm';
+   }
+   function lever(x) {
+      if (!['LIVE', 'RECORD'].includes(g.mode) || g.role !== 'A' || g.delay > 0) return;
+      input.held = true;
+      input.lever = clamp(x, 0, 1);
+      if (x > 0.85 && !input.fired) {
+         input.fired = true;
+         input.push = true;
+      }
+   }
+   function squeeze(on) {
+      if (g.mode !== 'LIVE' || g.role !== 'B' || input.closed === on || g.delay > 0) return;
+      input.closed = on;
+      input.actions.push(on ? 'close' : 'release');
+   }
+   function turn(x, y) {
+      if (Math.hypot(x, y) < 0.035 || Math.hypot(x, y) > 0.14) return;
+      const a = Math.atan2(y, x);
+      if (turnAngle === undefined) turnTick = g.cursor;
+      else {
+         let change = a - turnAngle;
+         if (change > pi) change -= 2 * pi;
+         if (change < -pi) change += 2 * pi;
+         turnTick = clamp(turnTick - (480 * change) / (2 * pi), 0, g.frames.length - 1);
+         const dock = g.frames.at(-1)?.dock;
+         seek(g, Math.abs(turnTick - dock) < 7 ? dock : turnTick);
+      }
+      turnAngle = a;
+   }
+   function endTurn() {
+      turnAngle = undefined;
+   }
+   function keyboard(dt) {
+      if (g.mode === 'PAUSED') {
+         if (keys.ArrowRight || keys.ArrowLeft)
+            seek(g, g.cursor + Math.max(1, Math.round(dt * 65)) * (keys.ArrowRight ? 1 : -1));
+         return;
+      }
+      if (g.role !== 'B' || g.delay > 0 || !['LIVE', 'READY B'].includes(g.mode)) return;
+      const [x, y, z] = input.claw,
+         speed = dt * 0.34;
+      const diff = (a, b) => speed * ((keys[a] ? 1 : 0) - (keys[b] ? 1 : 0));
+      input.claw = target(
+         [x + diff('ArrowRight', 'ArrowLeft'), y + diff('KeyE', 'KeyQ'), z + diff('ArrowDown', 'ArrowUp')],
+         g.world.owner === 'GRIPPER'
+      );
+   }
+
+   const commands = {
+      Enter: 'confirm',
+      Escape: 'back',
+      KeyF: 'pause',
+      KeyJ: 'dock',
+      KeyK: 'before',
+      KeyT: 'watch',
+      KeyV: 'wave',
+      KeyA: 'A',
+      KeyB: 'B',
+   };
+   function key(e) {
+      if (window.isXR() || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.code;
+      if (
+         !commands[k] &&
+         !['Space', 'KeyW', 'KeyQ', 'KeyE', 'KeyH', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)
+      )
+         return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+      const on = e.type === 'keydown';
+      keys[k] = on;
+      if (k === 'Space') squeeze(on);
+      if (k === 'KeyW') {
+         if (on) lever(1);
+         else input.held = false;
+      }
+      if (on && k === 'KeyH') {
+         hidden = !hidden;
+         header.style.visibility = hidden ? 'hidden' : visibility;
+      }
+      if (on && commands[k]) send(commands[k]);
+   }
+   function mouse(e) {
+      if (window.isXR()) return;
+      if (e.type === 'mouseup') {
+         if (drag) input.held = false;
+         drag = null;
+         endTurn();
+         return;
+      }
+      if (e.type === 'mousedown' && e.target.tagName !== 'CANVAS') return;
+      if (e.type === 'mousemove' && !drag) return;
+      const x = e.clientX,
+         y = e.clientY;
+      const ray = cg.mMultiply(
+         clay.root().inverseViewMatrix(0),
+         cg.mAimZ([(innerWidth - 2 * x) / innerHeight, (2 * y) / innerHeight - 1, 1])
+      );
+      const hit = (n) => cg.mHitRect(ray, n.getGlobalMatrix());
+      if (e.type === 'mousedown') {
+         if (g.mode === 'PAUSED') {
+            if (!g.dial && hit(echoHit)) send(g.role === 'A' ? 'B' : 'A');
+            else if (g.dial) drag = { type: 'dial' };
+         } else if (['READY A', 'READY B'].includes(g.mode) && hit(buttonHit[g.role])) send('confirm');
+         else if (g.role === 'B' && ['LIVE', 'READY B'].includes(g.mode))
+            drag = { type: 'arm', x, y, start: input.claw };
+         else if (g.role === 'A' && hit(leverHit)) drag = { type: 'lever', y };
+      }
+      if (!drag) return;
+      e.stopPropagation();
+      if (drag.type === 'lever') lever((drag.y - y) / (0.16 * innerHeight));
+      if (drag.type === 'dial') {
+         const uv = hit(people.dial);
+         if (uv) turn(uv[0], uv[1]);
+      }
+      if (drag.type === 'arm') {
+         const [a, b, c] = drag.start;
+         input.claw = target(
+            [a + (1.92 * (x - drag.x)) / innerWidth, b, c + (1.25 * (y - drag.y)) / innerHeight],
+            g.world.owner === 'GRIPPER'
+         );
+      }
+   }
+   function wheel(e) {
+      if (window.isXR() || e.target.tagName !== 'CANVAS') return;
+      if (g.mode === 'PAUSED') seek(g, g.cursor - 4 * Math.sign(e.deltaY));
+      else if (g.role === 'B') {
+         const [x, y, z] = input.claw;
+         input.claw = target([x, y - 0.02 * Math.sign(e.deltaY), z], g.world.owner === 'GRIPPER');
+      }
+   }
+   function blur() {
+      for (const k in keys) keys[k] = false;
+      drag = null;
+      endTurn();
+      pause(g);
+   }
+   const events = { keydown: key, keyup: key, mousedown: mouse, mousemove: mouse, mouseup: mouse, wheel, blur };
+   for (const name in events) window.addEventListener(name, events[name], true);
+   function remove() {
+      ui.remove();
+      header.style.visibility = visibility;
+      for (const name in events) window.removeEventListener(name, events[name], true);
+   }
+   return { update, hover, keyboard, turn, endTurn, lever, squeeze, remove };
+}

@@ -1,3 +1,43 @@
+# CHRONOS — The Handover
+
+**VR final project · Mission 01 prototype · Meta Quest 3S**
+
+Can you coordinate a delivery with your past self? At Station A, you send a rover down the track. At Station B, you watch your earlier self work the lever while you use a robotic arm to load the energy cell. If the rover leaves too soon, rewind and take over at A.
+
+[![Quest 3S gameplay showing the missed handover, the wristwatch rewind and the successful delivery](media/chronos/quest-preview.gif)](media/chronos/quest-demo.mp4?raw=true)
+
+**[Watch the full Quest 3S demo (38 seconds, 1080p MP4)](media/chronos/quest-demo.mp4?raw=true)** · [中文操作指南](README_CHRONOS.md)
+
+The video uses the game's sample recordings and scripted controller input on a Quest 3S. At **0:26**, watch the orange lever in the lower right. The player waits for the green ring before sending the loaded rover on its way.
+
+## How the replay works
+
+The [simulation](js/scenes/chronos/game.js) records each station's actions 60 times per second. When you take over at A, it keeps B's inputs and calculates the outcome again. In the demo, B releases the cell at **8.2 seconds** both times. Moving A's departure from **7.0 to 10.0 seconds** turns a miss into a successful handover.
+
+## Try it in FutureClassroom
+
+Use Node.js 18 and run these commands from the repository root.
+
+```sh
+npm install
+node server/main.js 2026 2026 http
+```
+
+Open [the course site](http://localhost:2026/), then select **chronos_bay01** beside **textEdit**.
+
+- **Story** lets you record both stations yourself. Push the lever once to call the rover and again to dispatch it. Leave enough time at the dock to load the cell.
+- **Demo** starts with a missed handover. On desktop, press **J** to rewind to the dock, **Enter** to take over at A, then **W** once the ring turns green. On Quest, select **At dock**, confirm with the right A button, then grip and push the orange lever.
+- **Replay** shows the successful run. **Original** shows the missed handover again.
+
+[Scene entry point](js/scenes/chronos_bay01.js) · [Controls](js/scenes/chronos/controls.js) · [Replay tests](tests/chronos_bay01.mjs)
+
+Run `node tests/chronos_bay01.mjs` to check timing, handover conditions and retakes.
+
+---
+
+<details>
+<summary>Earlier projects and course documentation</summary>
+
 # HW9 — Neon City Spatial Design Studio
 
 Control a miniature city in mixed reality with a Mac keyboard and trackpad. The real-device demo shows gaze selection on a Quest 3S, height edits, and horizontal movement.
@@ -2068,3 +2108,5 @@ The project focuses on learning how interactive VR scenes are structured while e
 ## HW7 — Cyberpunk City: Giant & Runner
 
 Select `cyberpunk_coop` for the asymmetric two-player city mission. See [setup, controls, coordinates and test status](README_CYBERPUNK_COOP.md).
+
+</details>
