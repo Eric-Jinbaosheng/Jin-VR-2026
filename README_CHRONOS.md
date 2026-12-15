@@ -8,7 +8,7 @@
 
 ## 从课程网站进入
 
-本关在 `codex/chronos-final-project` 分支，沿用 `hw9` 的课程网站。服务器已经启动时，打开 [FutureClassroom](http://localhost:2026/)，在左上角场景列表末尾点 `chronos_bay01`，就在 `textEdit` 旁边。已打开的旧标签页需要刷新一次。按 H 可以隐藏或恢复菜单。切到别的作业会移除本关的按钮和键盘监听。
+本关在 `final-project` 分支，沿用 `hw9` 的课程网站。服务器已经启动时，打开 [FutureClassroom](http://localhost:2026/)，在左上角场景列表末尾点 `chronos_bay01`，就在 `textEdit` 旁边。已打开的旧标签页需要刷新一次。按 H 可以隐藏或恢复菜单。切到别的作业会移除本关的按钮和键盘监听。
 
 ![课程首页与场景按钮](docs/chronos/course.png)
 
