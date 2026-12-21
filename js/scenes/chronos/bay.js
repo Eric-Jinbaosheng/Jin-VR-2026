@@ -13,8 +13,8 @@ export const orange = [1, 0.29, 0.045],
 const gray = [0.36, 0.46, 0.56],
    blue = [0.035, 0.075, 0.13],
    black = [0.006, 0.01, 0.017];
-export const eye = { A: [-0.62, 1.55, -1.63], B: [-0.57, 1.55, 1.6] };
-export const yaw = { A: Math.atan2(-0.62, -1.63), B: Math.atan2(-0.51, 1.6) };
+export const eye = { C: [-3.5, 1.55, 0], A: [-0.62, 1.55, -1.63], B: [-0.57, 1.55, 1.6] };
+export const yaw = { C: -pi / 2, A: Math.atan2(-0.62, -1.63), B: Math.atan2(-0.51, 1.6) };
 export const station = (role) =>
    cg.mMultiply(cg.mTranslate(eye[role][0], 0, eye[role][2]), cg.mRotateY(yaw[role]));
 
@@ -262,7 +262,7 @@ export function rover(root, detailed = false) {
 
 export function robot(root, mission = 1) {
    const gate = mission === 2;
-   const base = gate ? [-0.11, 1.1, 0.79] : [1, 1.1, 0.48];
+   const base = gate ? [-0.11, 1.1, 0.79] : mission === 3 ? [0.58, 1.1, 0.684] : [1, 1.1, 0.48];
    for (const [x, z, r] of mission !== 1
       ? [[base[0], base[2], 0.15]]
       : [
@@ -360,6 +360,11 @@ export function robot(root, mission = 1) {
       const elbow = gate
          ? [0.025 + 0.17 * x, 1.8 + 0.21 * (y - 1.25), 0.7]
          : [0.73 + 0.28 * x, 1.65 + 0.35 * (y - 1.25), 0.31 + 0.44 * z];
+      if (mission === 3) {
+         elbow[0] = 0.38 + 0.29 * x;
+         elbow[1] = 1.528 + 0.34 * (y - 1.225);
+         elbow[2] = 0.48 + 0.26 * z;
+      }
       upper(base, elbow);
       lower(elbow, wrist);
       const points = [base, elbow, wrist];
@@ -367,22 +372,22 @@ export function robot(root, mission = 1) {
          joints[i]
             .identity()
             .move(points[i])
-            .turnY(gate ? -0.25 : Math.atan2(0.48 - z, 1 - x) * -0.58);
+            .turnY(mission === 3 ? -1.24 : gate ? -0.25 : Math.atan2(0.48 - z, 1 - x) * -0.58);
       claw
          .identity()
          .move(w.claw)
-         .turnY(gate ? pi / 2 : 0);
+         .turnY(mission !== 1 ? pi / 2 : 0);
       const space = gate ? (w.closed ? 0.049 : 0.085) : w.closed || w.owner === 'GRIPPER' ? 0.083 : 0.116;
       fingers[0].identity().move(-space, 0, 0);
       fingers[1].identity().move(space, 0, 0);
       cell
          .identity()
-         .move(cellPosition(w))
+         .move(w.owner === 'SOCKET' ? [0.66, 0.97, -0.48] : cellPosition(w))
          .scale(w.practiceX != null ? 0 : 1);
       guide
          .identity()
          .move(x, 0.985, z)
-         .scale(showGuide && w.owner !== 'ROVER' ? 0.084 : 0);
+         .scale(showGuide && (mission === 3 ? w.owner !== 'SOCKET' : w.owner !== 'ROVER') ? 0.084 : 0);
    };
 }
 

@@ -43,6 +43,11 @@ export function desktopPose(role, frame, watch = false) {
       const [x, y, z] = frame.claw || [0.6, 1.35, -0.48];
       right = pose(0.26 + 0.24 * x, 1.1 + 0.46 * (y - 1.25), -0.43 + 0.15 * z);
    }
+   if (role === 'C') {
+      const [, y, z] = frame.drone || [-0.4, 2.18, 0.4];
+      left = pose(-0.307, 1.299, -0.613);
+      right = pose(0.29 + 0.036 * (z - 0.4), 1.34 + 0.026 * (y - 2.18), -0.547);
+   }
    if (watch) {
       left = pose(-0.32, 1.115, -0.575);
       right = cg.mMultiply(pose(-0.085, 1.15, -0.43), cg.mRotateY(0.83));
@@ -50,7 +55,7 @@ export function desktopPose(role, frame, watch = false) {
    return { left, right, head };
 }
 
-function glove(parent, side, echo) {
+function glove(parent, side, echo, detailed = false) {
    const hand = parent.add(),
       color = echo ? blue : dark,
       trim = echo ? cyan : orange;
@@ -60,6 +65,17 @@ function glove(parent, side, echo) {
    face(hand, 0, 0, 0.091, 0.049, 0.058, color);
    face(hand, 0, 0, 0.052, 0.052, 0.008, trim);
    box(hand, -side * 0.052, -0.01, -0.013, 0.014, 0.015, 0.034, color);
+   if (detailed) {
+      const cuff = [0.036, 0.05, 0.075];
+      part(hand, 'sphere', [0, 0.005, 0.001], [0.054, 0.043, 0.067], cuff);
+      face(hand, 0, 0, 0.158, 0.052, 0.07, cuff);
+      for (let i = 0; i < 4; i++) {
+         const a = i * 0.024 - 0.036;
+         part(hand, 'sphere', [a, 0.026, -0.047], [0.014, 0.019, 0.022], dark);
+         box(hand, a, 0.043, -0.042, 0.009, 0.002, 0.005, steel);
+         face(hand, 0, 0, 0.068 + 0.018 * i, 0.051, 0.003, steel);
+      }
+   }
    const fingers = hand.add().move(0, 0, -0.043);
    for (let i = 0; i < 4; i++) {
       const z = 0.039 - 0.004 * Math.abs(i - 1);
@@ -100,7 +116,16 @@ function buildEcho(root, detailed) {
       }
       box(torso, 0, -0.431, -0.096, 0.12, 0.052, 0.018, steel);
       for (let j = -2; j <= 2; j++) box(torso, j * 0.038, -0.424, -0.117, 0.012, 0.015, 0.006, cyan);
-      for (let j = 0; j < 6; j++) disk(torso, 0, -0.54 - 0.025 * j, 0.034, 0.158 - 0.009 * j, 0.002, cyan);
+      disk(torso, 0, -0.563, 0.039, 0.166, 0.028, glass);
+      disk(torso, 0, -0.584, 0.039, 0.16, 0.009, cyan);
+      for (let j = 0; j < 5; j++)
+         part(
+            torso,
+            'ringY',
+            [0, -0.59 - 0.045 * j, 0.036],
+            [0.158 + 0.009 * j, 0.23, 0.158 + 0.009 * j],
+            cyan
+         ).opacity(0.5);
    }
    const limbs = [];
    for (const side of [-1, 1])
@@ -118,7 +143,7 @@ function buildEcho(root, detailed) {
          .scale(pose && fade > 0 ? 1 : 0)
          .opacity(fade);
       if (!pose) return;
-      if (detailed) echo.opacity(fade * 0.88);
+      if (detailed) echo.opacity(fade * 0.87);
       const h = pose.head;
       helmet.setMatrix(h);
       torso.identity().move(pos(h)).turnY(Math.atan2(h[8], h[10]));
@@ -140,6 +165,7 @@ export function operators(root, game) {
       buttons = {};
    for (const r of roles(game)) {
       const t = (tables[r] = root.add().setMatrix(station(r)));
+      if (r === 'C') t.move(0, 0.175, -0.103);
       box(t, 0, 0.47, -0.585, 0.23, 0.47, 0.12, steel);
       box(t, 0, 0.946, -0.57, 0.7, 0.05, 0.19, white);
       box(t, 0, 0.996, -0.57, 0.673, 0.008, 0.17, dark);
@@ -160,10 +186,48 @@ export function operators(root, game) {
             for (let j = 0; j < 3; j++) disk(t, side * 0.548, 1.006, -0.44 - 0.116 * j, 0.009, 0.003, steel);
          }
       }
-      const b = (buttons[r] = t.add().move(r === 'A' ? -0.41 : 0.39, 1.018, -0.63));
+      if (game.mission === 3 && r !== 'C') {
+         for (const side of [-1, 1]) {
+            box(t, 0.612 * side, 0.697, -0.54, 0.049, 0.238, 0.14, steel);
+            box(t, 0.662 * side, 0.694, -0.54, 0.002, 0.116, 0.092, dark);
+            box(t, 0.665 * side, 0.654, -0.54, 0.003, 0.01, 0.075, gold);
+            part(t, 'tubeY', [0.62 * side, 0.775, -0.34], [0.014, 0.245, 0.014], orange);
+            face(t, 0.62 * side, 1.02, -0.517, 0.014, 0.178, orange);
+         }
+         box(t, 0, 0.493, -0.3, 0.57, 0.056, 0.541, dark);
+         box(t, 0, 0.557, -0.3, 0.55, 0.008, 0.515, steel);
+         box(t, 0, 0.518, 0.248, 0.3, 0.008, 0.009, gold);
+         disk(t, 0, 0.579, 0, 0.269, 0.016, dark);
+         part(t, 'ringY', [0, 0.599, 0], [0.243, 0.36, 0.243], cyan);
+         if (r === 'B') {
+            disk(t, 0.14, 1.061, -0.525, 0.036, 0.063, steel);
+            disk(t, 0.14, 1.129, -0.525, 0.029, 0.01, orange);
+         }
+      }
+      if (game.mission > 1) {
+         const sign = t
+            .add()
+            .move(r === 'B' ? -0.36 : 0.421, 1.015, -0.641)
+            .turnX(-1.35);
+         box(sign, 0, 0, 0, 0.057, 0.048, 0.004, glass);
+         label(sign, r, 0, 0, 0.007, 0.045, cyan);
+      }
+      const b = (buttons[r] = t.add().move(r === 'B' ? 0.39 : -0.41, 1.018, -0.63));
       disk(b, 0, 0, 0, 0.096, 0.016, steel);
       disk(b, 0, 0.02, 0, 0.082, 0.014, dark);
       disk(b, 0, 0.035, 0, 0.067, 0.017, r === 'A' ? [2, 0.035, 0.017] : gold);
+   }
+   let stick, trigger;
+   if (tables.C) {
+      const console = tables.C;
+      box(console, 0.262, 1.021, -0.48, 0.121, 0.014, 0.094, steel);
+      disk(console, 0.262, 1.039, -0.48, 0.077, 0.015, dark);
+      stick = console.add();
+      disk(stick, 0, 0.066, 0, 0.035, 0.073, steel);
+      disk(stick, 0, 0.139, 0, 0.044, 0.017, dark);
+      trigger = disk(stick, 0, 0.157, 0, 0.027, 0.006, orange);
+      for (const s of [-1, 1]) disk(console, s * 0.12, 1.035, -0.458, 0.011, 0.04, orange);
+      part(console, 'tubeX', [0, 1.075, -0.458], [0.13, 0.012, 0.012], orange);
    }
    const a = tables.A;
    box(a, 0.235, 1.019, -0.56, 0.105, 0.019, 0.154, steel);
@@ -179,13 +243,18 @@ export function operators(root, game) {
    const echoes = roles(game)
       .slice(1)
       .map(() => buildEcho(root, game.mission !== 1));
-   const l = glove(root, -1, false),
-      r = glove(root, 1, false);
+   const l = glove(root, -1, false, game.mission > 1),
+      r = glove(root, 1, false, game.mission > 1);
    const wrist = root.add();
    disk(wrist, 0, 0, 0, 0.051, 0.014, steel);
    disk(wrist, 0, 0.016, 0, 0.044, 0.004, cyan);
    disk(wrist, 0, 0.021, 0, 0.039, 0.004, glass);
    box(wrist, 0, 0.026, -0.013, 0.002, 0.002, 0.018, cyan);
+   if (game.mission > 1) {
+      for (let i = 0; i < 12; i++)
+         box(wrist.add().turnY((i * pi) / 6), 0, 0.026, 0.031, 0.001, 0.002, 0.003, white);
+      box(wrist.add().turnY(-1.1), 0, 0.027, 0.012, 0.002, 0.002, 0.014, orange);
+   }
    const dial = root.add();
    face(dial, 0, 0, 0, 0.11, 0.004, glass);
    for (const radius of [0.108, 0.085]) part(dial, 'ringZ', [0, 0, 0.006], [radius, radius, 0.2], cyan);
@@ -207,22 +276,43 @@ export function operators(root, game) {
          if (other === role) continue;
          const past = g[other][clamp(k, 0, g[other].length - 1)];
          const pose = past && (past.pose || desktopPose(other, past));
+         if (pose && !past.pose && g.mission === 3 && other !== 'C') {
+            pose.head = cg.mMultiply(pose.head, cg.mRotateY(other === 'B' ? 0.83 : -0.83));
+            if (other === 'B') {
+               const [x, y, z] = past.claw || [0, 1.4, 0];
+               pose.right = cg.mMultiply(
+                  station('B'),
+                  cg.mTranslate(0.139 + 0.22 * x, 1.105 + 0.58 * (y - 1.225), -0.51 + 0.27 * z)
+               );
+            }
+         }
          echoes[index++](
             k < 0 || g.mode.startsWith('READY') ? null : pose,
-            other === 'A' || w.closed || w.owner === 'GRIPPER',
+            other === 'A' || (other === 'C' ? w.beamHeld : w.closed || w.owner === 'GRIPPER'),
             clamp(1 - (k - (w.delivered ?? 1e8) - 120) / 150, 0, 1),
             other
          );
       }
       const travel = role === 'A' && !input.viewing ? input.lever : g.A[k]?.lever || 0;
       lever.identity().move(0.235, 1.155, -0.478 - 0.16 * travel);
-      for (const side of ['A', 'B'])
+      for (const side of roles(g))
          buttons[side]
             .identity()
-            .move(side === 'A' ? -0.41 : 0.39, 1.018 - (input.press === side ? 0.008 : 0), -0.63);
+            .move(side === 'B' ? 0.39 : -0.41, 1.018 - (input.press === side ? 0.008 : 0), -0.63);
+      if (stick) {
+         stick
+            .identity()
+            .move(0.262, 1.05, -0.48)
+            .turnZ(-0.24 * (w.drone[2] - 0.4))
+            .turnX(w.drone[1] - 2.18);
+         trigger.color(w.beamHeld ? green : orange);
+      }
       l(live.left, false);
-      r(live.right, !showWatch && (role === 'A' || input.closed));
-      wrist.setMatrix(live.left).move(0, 0.055, 0.083).turnX(-0.47);
+      r(live.right, !showWatch && (role === 'A' || role === 'C' || input.closed || (input.viewing && w.closed)));
+      wrist
+         .setMatrix(live.left)
+         .move(0, 0.055, 0.083)
+         .turnX(role === 'C' ? 0.33 : -0.47);
       const p = cg.mTransform(live.left, [0, 0.168, 0.064]);
       dial
          .identity()
@@ -236,12 +326,19 @@ export function operators(root, game) {
          dialText.textBox(time, 0.18);
          lastTime = time;
       }
-      panel.setMatrix(station(role)).move(-0.066, 1.055, -0.668).turnX(-0.98);
-      const message = input.ready ? hint(g) : 'Use both controllers';
+      panel
+         .setMatrix(station(role))
+         .move(...(role === 'C' ? [0, 1.207, -0.801] : [-0.066, 1.055, -0.668]))
+         .turnX(role === 'C' ? -0.83 : -0.98);
+      let message = hint(g);
+      if (g.rebind && window.isXR()) message = role === 'C' ? 'Hold Grip + Trigger' : 'Hold Trigger';
+      if (!input.ready) message = 'Use both controllers';
       const count = g.edits === 1 ? '1 edit' : g.edits + ' edits';
       const detail =
          g.mode === 'COMPLETE'
             ? seconds(w.delivered) + ' s / ' + count
+            : g.stage === 'transfer'
+            ? 'Practice link / C required'
             : g.mission === 2 && w.shortBy
             ? 'Tail needs ' + (w.shortBy / 60).toFixed(2) + ' s'
             : role + '  ' + time;

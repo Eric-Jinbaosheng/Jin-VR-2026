@@ -1,21 +1,4 @@
-import {
-   box,
-   part,
-   face,
-   label,
-   pi,
-   rail,
-   rover,
-   robot,
-   station,
-   dark,
-   steel,
-   orange,
-   gold,
-   white,
-   green,
-   cyan,
-} from './bay.js';
+import { box, part, face, label, pi, rail, rover, robot, station, steel, orange, gold, cyan } from './bay.js';
 import {
    deck,
    windowWall,
@@ -68,9 +51,9 @@ function hall(root) {
             steel
          );
       }
-      label(wall, 'BAY', 0.45 * s, 2.26, 0.135, 0.142, enamel);
-      label(wall, '02', 0.45 * s, 1.96, 0.135, 0.277, enamel);
-      stripes(wall, 0.45 * s, 1.699, 0.14, 3, 0.14, 0.079, copper);
+      label(wall, 'BAY', 0.245 * s, 2.26, 0.135, 0.142, enamel);
+      label(wall, '02', 0.245 * s, 1.96, 0.135, 0.277, enamel);
+      stripes(wall, 0.245 * s, 1.699, 0.14, 3, 0.14, 0.079, copper);
       // Receding frames. The opening is completely empty between the rails.
       for (let i = 0; i < 6; i++) {
          const x = 1.85 + i * 0.72;

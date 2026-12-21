@@ -1,8 +1,15 @@
-# CHRONOS — The Handover
+# CHRONOS · Three operators, one person
 
-**VR final project · Mission 01 prototype · Meta Quest 3S**
+**VR final project · NYU Clay / WebXR · Meta Quest 3S**
 
-Can you coordinate a delivery with your past self? At Station A, you send a rover down the track. At Station B, you watch your earlier self work the lever while you use a robotic arm to load the energy cell. If the rover leaves too soon, rewind and take over at A.
+Play three jobs on one shared clock. Record your first job, switch stations, then work alongside the operator you just recorded. If you miss the handoff, rewind and change one person's actions.
+
+| 01 · The Handover | 02 · The Gate | 03 · Reactor Recovery |
+| --- | --- | --- |
+| ![Loading the cell](docs/chronos/01_B_handover_actual.png) | ![Rover passing through the open gate](docs/chronos/02_gate_open_actual.png) | ![Two recorded operators and a live drone](docs/chronos/03_dual_echo_actual.png) |
+| Get the cell onto the rover. | Hold the handle until the rear wheel clears the second sensor. | Ground the rover, transfer the cell and track its moving beacon through the final lock. |
+
+### Mission 01 on Quest 3S
 
 [![Quest 3S gameplay showing the missed handover, the wristwatch rewind and the successful delivery](media/chronos/quest-preview.gif)](media/chronos/quest-demo.mp4?raw=true)
 
@@ -23,7 +30,11 @@ npm install
 node server/main.js 2026 2026 http
 ```
 
-Open [the course site](http://localhost:2026/), then select **chronos_bay01** beside **textEdit**.
+Open [the course site](http://localhost:2026/), then select **chronos_bay01** beside **textEdit**. **Story** starts at the first bay. Choose **Next** after each success, or use **Missions** to start in any bay. Each bay has its own Story, Demo, rewind, Replay and Retry.
+
+For a quick demonstration in Bay 02 or 03, choose **Demo** or **Jump**. After the automatic stop, press **J** and **Enter**. Hold **Space** through the countdown. In Bay 02 release only after **Tail clear**. In Bay 03 release after **Link secure**. The sample pilot is already at the last marker when you take over. In a full run, fly the entire arc yourself.
+
+### Trying the first handover
 
 - **Story** lets you record both stations yourself. Push the lever once to call the rover and again to dispatch it. Leave enough time at the dock to load the cell.
 - **Demo** starts with a missed handover. On desktop, press **J** to rewind to the dock, **Enter** to take over at A, then **W** once the ring turns green. On Quest, select **At dock**, confirm with the right A button, then grip and push the orange lever.
@@ -31,7 +42,18 @@ Open [the course site](http://localhost:2026/), then select **chronos_bay01** be
 
 [Scene entry point](js/scenes/chronos_bay01.js) · [Controls](js/scenes/chronos/controls.js) · [Replay tests](tests/chronos_bay01.mjs)
 
-Run `node tests/chronos_bay01.mjs` to check timing, handover conditions and retakes.
+[Campaign](js/scenes/chronos/campaign.js) combines the recorded inputs with [gate occupancy](js/scenes/chronos/gate.js) and [reactor checks](js/scenes/chronos/reactor.js). A change to the arm path can break an unchanged drone recording. The latest successful run and first failed joint run remain available until you reset the bay or leave it.
+
+Run the timing and replay tests from the project root.
+
+```sh
+node tests/chronos_bay01.mjs
+node tests/chronos_bay02.mjs
+node tests/chronos_bay03.mjs
+node tests/chronos_campaign.mjs
+```
+
+The screenshots above are from desktop Chrome. The Quest recording covers Bay 01. Bays 02 and 03 have also been exercised with simulated controllers. Physical reach, stereo visibility and performance on Quest still need a headset check.
 
 ---
 

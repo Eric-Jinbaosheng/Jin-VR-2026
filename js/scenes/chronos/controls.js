@@ -1,6 +1,7 @@
 // Small desktop panel like the other homework scenes. The same actions are
 // available in VR on Clay squares selected with ControllerBeam.
 import * as cg from '../../render/core/cg.js';
+import { droneTarget, offset } from './reactor.js';
 import { clamp } from './game.js';
 import { hint, seek, pause, available, roles, movable, target, canSave, titles, canSeek } from './campaign.js';
 import { station, white, dark, steel, orange, pi } from './bay.js';
@@ -41,7 +42,7 @@ function choices(g) {
       if (g.before === 'RECORD') return ['resume', 'redo', 'retry'];
       return ['dock', 'before', 'watch', 'A', 'B', g.selected ? 'confirm' : 'resume', 'redo', 'back', 'retry'];
    }
-   if (g.mode === 'SAVED' || g.mode === 'READY A' || g.mode === 'READY B') return ['confirm', 'home'];
+   if (g.mode === 'SAVED' || g.mode.startsWith('READY')) return ['confirm', 'home'];
    if (g.delay > 0) return [];
    return ['pause', 'home'];
 }
@@ -59,6 +60,7 @@ const names = {
    watch: 'Watch',
    A: 'Take A',
    B: 'Take B',
+   C: 'Take C',
    confirm: 'Confirm',
    back: 'Cancel',
    redo: 'Redo',
@@ -71,7 +73,15 @@ const names = {
 function titleFor(g, id) {
    if (id.startsWith('bay')) return '0' + id.slice(3) + ' ' + titles[+id.slice(3)];
    if (id === 'next') return 'Next · ' + titles[g.mission + 1];
+   if (g.mission === 3) {
+      if (id === 'jump') return 'Jump to link loss';
+      if (id === 'dock') return g.frames.at(-1)?.fault === 'LINK_LOST' ? 'Before loss' : 'Repair';
+      if (id === 'before') return 'Before transfer';
+      if (id === 'confirm' && g.mode === 'SAVED' && g.stage === 'transfer') return 'Record C';
+      if (id === 'confirm' && g.mode === 'READY C') return 'GO';
+   }
    if (g.mission === 2) {
+      if (id === 'dock' && g.frames.at(-1)?.fix !== 'B') return 'Repair';
       const gate = {
          jump: 'Jump to gate stop',
          example: 'Sample B',
@@ -180,7 +190,53 @@ export function controls(g, root, people, input, send) {
          if (g.mode === 'PAUSED' && canSeek(g))
             help =
                (w.shortBy ? 'Tail needs ' + (w.shortBy / 60).toFixed(2) + ' s · ' : '') +
-               'J repair B / K dispatch A · Arrows scrub · A / B choose · Enter confirm · Esc cancel';
+               'J repair / K dispatch A · Arrows scrub · A / B choose · Enter confirm · Esc cancel';
+      }
+      if (g.mission === 3) {
+         if (g.mode === 'MENU') help = 'A grounds the rover · B moves the cell · C maintains the beam';
+         if (g.mode === 'DEMO')
+            help = 'Two recorded operators · Follow the beacon and keep the link until the ring closes';
+         const cm = (n) => Math.round(n * 100);
+         if (g.role === 'B' && movable(g)) {
+            const errors = offset(input.claw);
+            if (w.owner === 'GRIPPER')
+               help =
+                  'Move right and away · Q lower · Offset ' +
+                  cm(errors.horizontal) +
+                  ' cm · Height ' +
+                  cm(errors.height) +
+                  ' cm';
+            if (g.stage === 'transfer') help = 'Practice link · C required   /   ' + help;
+         }
+         if (g.role === 'C' && (movable(g) || g.mode === 'PAUSED' || g.mode === 'DEMO')) {
+            const d = g.mode === 'READY C' ? input.drone : w.drone;
+            const dy = cm(w.target[1] - d[1]),
+               dz = cm(w.target[2] - d[2]);
+            help =
+               'Drag / arrows · Space beam · ΔY ' +
+               dy +
+               ' cm · ΔZ ' +
+               dz +
+               ' cm · Lock ' +
+               Math.min(w.streak, 30) +
+               '/30 · Grace ' +
+               Math.min(w.gap, 12) +
+               '/12';
+         }
+         if (canSeek(g)) {
+            help =
+               'J repair · Arrows scrub · ' + available(g).join(' / ') + ' choose · Enter confirm · Esc cancel';
+            if (w.fault === 'ALIGN_SOCKET')
+               help +=
+                  ' · Offset ' +
+                  cm(offset(w.claw).horizontal) +
+                  ' cm · Height ' +
+                  cm(offset(w.claw).height) +
+                  ' cm';
+            if (w.fault === 'LINK_LOST')
+               help +=
+                  ' · ΔY ' + cm(w.target[1] - w.drone[1]) + ' cm · ΔZ ' + cm(w.target[2] - w.drone[2]) + ' cm';
+         }
       }
       if (g.rebind) help = 'Match the recorded grip · Hold Space through the countdown';
       ui.querySelector('small').textContent = help;
@@ -233,7 +289,7 @@ export function controls(g, root, people, input, send) {
       }
       if (selected) return selected;
       if (canSeek(g) && !g.dial) return pickRole(hit);
-      if (['READY A', 'READY B'].includes(g.mode) && hit(buttonHit[g.role])) return 'confirm';
+      if (g.mode.startsWith('READY') && hit(buttonHit[g.role])) return 'confirm';
    }
    function lever(x) {
       if (!['LIVE', 'RECORD'].includes(g.mode) || g.role !== 'A' || g.delay > 0) return;
@@ -258,6 +314,10 @@ export function controls(g, root, people, input, send) {
          g.delay = 3;
          input.closed = false;
          input.bound = false;
+         return;
+      }
+      if (g.role === 'C' && (movable(g) || (g.mode === 'POWER' && g.tail))) {
+         input.closed = on;
          return;
       }
       if (!movable(g) || g.role !== 'B' || (g.mission === 1 && g.mode !== 'LIVE') || input.closed === on) return;
@@ -287,10 +347,19 @@ export function controls(g, root, people, input, send) {
             seek(g, g.cursor + Math.max(1, Math.round(dt * 65)) * (keys.ArrowRight ? 1 : -1));
          return;
       }
-      if (g.role !== 'B' || !movable(g)) return;
+      if (g.role === 'A' || !movable(g)) return;
       const [x, y, z] = input.claw,
          speed = dt * 0.34;
       const diff = (a, b) => speed * ((keys[a] ? 1 : 0) - (keys[b] ? 1 : 0));
+      if (g.role === 'C') {
+         const [, height, lateral] = input.drone;
+         input.drone = droneTarget([
+            -0.4,
+            height + 0.66 * diff('ArrowUp', 'ArrowDown'),
+            lateral + diff('ArrowRight', 'ArrowLeft'),
+         ]);
+         return;
+      }
       input.claw = target(g, [
          x + diff('ArrowRight', 'ArrowLeft'),
          y + diff('KeyE', 'KeyQ'),
@@ -308,10 +377,13 @@ export function controls(g, root, people, input, send) {
       KeyV: 'wave',
       KeyA: 'A',
       KeyB: 'B',
+      KeyC: 'C',
    };
    function key(e) {
       if (window.isXR() || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.code;
+      if (e.target.isContentEditable || e.target.tagName === 'TEXTAREA' || (k === 'KeyC' && g.mission !== 3))
+         return;
       if (
          !commands[k] &&
          !['Space', 'KeyW', 'KeyQ', 'KeyE', 'KeyH', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)
@@ -354,7 +426,8 @@ export function controls(g, root, people, input, send) {
          if (g.mode === 'PAUSED') {
             if (!g.dial && pickRole(hit)) send(pickRole(hit));
             else if (g.dial) drag = { type: 'dial' };
-         } else if (['READY A', 'READY B'].includes(g.mode) && hit(buttonHit[g.role])) send('confirm');
+         } else if (g.mode.startsWith('READY') && hit(buttonHit[g.role])) send('confirm');
+         else if (g.role === 'C' && movable(g)) drag = { type: 'flight', x, y, start: input.drone };
          else if (g.role === 'B' && movable(g)) drag = { type: 'arm', x, y, start: input.claw };
          else if (g.role === 'A' && hit(leverHit)) drag = { type: 'lever', y };
       }
@@ -364,6 +437,13 @@ export function controls(g, root, people, input, send) {
       if (drag.type === 'dial') {
          const uv = hit(people.dial);
          if (uv) turn(uv[0], uv[1]);
+      }
+      if (drag.type === 'flight') {
+         input.drone = droneTarget([
+            -0.4,
+            drag.start[1] + (drag.y - y) / innerHeight,
+            drag.start[2] + (1.6 * (x - drag.x)) / innerWidth,
+         ]);
       }
       if (drag.type === 'arm') {
          const [a, b, c] = drag.start;

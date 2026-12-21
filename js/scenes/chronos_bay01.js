@@ -4,6 +4,8 @@ import { ControllerBeam, controllerMatrix, buttonState, joyStickState } from '..
 import { loadSound, playSoundAtPosition, resonance } from '../util/positional-audio.js';
 import { action, active, advance, game, movable, pause, seek, target } from './chronos/campaign.js';
 import { stepGate } from './chronos/gate.js';
+import { droneTarget } from './chronos/reactor.js';
+import { buildReactor } from './chronos/reactorBay.js';
 import { buildGate } from './chronos/gateBay.js';
 import { buildBay, eye, yaw, station } from './chronos/bay.js';
 import { operators, desktopPose } from './chronos/operators.js';
@@ -35,13 +37,18 @@ export const init = async (model, ctx = {}) => {
       MISS: 'c3',
       LOCK: 'g5',
       DELIVER: 'c6',
-      PULL: 'c4',
+
       OPEN: 'g4',
       ENTER: 'd4',
       CLEAR: 'g5',
       GATE_COMPLETE: 'c6',
+      LINK: 'g4',
+      SEAT: 'e4',
+      POWER_ON: 'c6',
    }))
       loadSound('media/sound/pianoNotes/' + note + '.mp3', (buffer) => (sound[event] = buffer));
+
+   loadSound('media/sound/SFXs/demoPuzzle/SFX_Puzzle_Move_Mono_01.wav', (buffer) => (sound.PULL = buffer));
 
    let role = g.role,
       frame,
@@ -63,13 +70,19 @@ export const init = async (model, ctx = {}) => {
          input.pressEnd = model.time + 0.16;
       }
       if (id === 'confirm' && g.mode === 'READY B' && mission === 1) g.practice = input.claw;
+      if (id === 'confirm' && g.mode === 'READY C') g.flight = input.drone;
       action(g, id);
-      if (mission !== g.mission) mount();
-      else if (g.role !== role) transition = 0.36;
+      if (mission !== g.mission) {
+         mount();
+         if (id === 'next' || window.isXR()) transition = 0.18;
+      } else if (g.role !== role) transition = 0.36;
       if (g.controlsChanged) resetInput();
    }
    function resetInput() {
+      input.rehearsal = null;
       input.claw = (g.practice || g.world.claw).slice();
+      input.drone = (g.flight || g.world.drone)?.slice();
+      g.flight = null;
       input.closed = false;
       input.bound = false;
       ui?.reset();
@@ -101,7 +114,7 @@ export const init = async (model, ctx = {}) => {
       frame = null;
       eye.B = mission === 2 ? [-0.42, 1.55, 1.88] : [-0.57, 1.55, 1.6];
       yaw.B = mission === 2 ? -0.46 : Math.atan2(-0.51, 1.6);
-      draw = mission === 1 ? buildBay(root) : buildGate(root);
+      draw = mission === 1 ? buildBay(root) : mission === 2 ? buildGate(root) : buildReactor(root);
       people = operators(root, g);
       ui = controls(g, root, people, input, send);
       roomChannels = window.txtrChannel.filter((c) => !used.includes(c));
@@ -119,8 +132,13 @@ export const init = async (model, ctx = {}) => {
       if (vr) root.setMatrix(cg.mMultiply(root.getMatrix(), cg.mMultiply(origin, horizontal)));
       else {
          root.setMatrix(cg.mMultiply(root.getMatrix(), head));
-         const zoom = Math.min(mission === 1 ? 1.65 : 1.52, innerWidth / innerHeight);
-         root.scale(zoom, zoom, 1).turnX(mission === 1 ? 0.3 : 0.186);
+         const zoom = Math.min(
+            role === 'C' ? 1.98 : mission === 1 ? 1.65 : 1.52,
+            (innerWidth / innerHeight) * (role === 'C' ? 1.17 : 1)
+         );
+         root
+            .scale(zoom, zoom, 1)
+            .turnX(role === 'C' ? 0.061 : mission === 1 ? 0.3 : mission === 3 ? 0.26 : 0.186);
       }
       root.turnY(-yaw[role]).move(cg.scale(eye[role], -1));
       frame = cg.mInverse(root.getGlobalMatrix());
@@ -144,12 +162,15 @@ export const init = async (model, ctx = {}) => {
       const choice = ui.hover(hit);
       // Release the old buttons before starting a new recording or resuming.
       if (waiting) {
+         if (old.watch && !b.watch && g.mode === 'PAUSED') g.dial = false;
          waiting = Object.values(b).some(Boolean);
          return;
       }
       if (g.rebind || (input.bound && g.delay > 0)) {
+         if (b.grip) grab = { start: hand, claw: input.claw.slice(), drone: input.drone?.slice() };
+         if (!b.grip) grab = null;
          if (pressed('pause')) send('pause');
-         else ui.squeeze(b.trigger);
+         else if (g.role !== 'C' || grab || input.bound) ui.squeeze(b.trigger);
          old = b;
          return;
       }
@@ -169,10 +190,12 @@ export const init = async (model, ctx = {}) => {
             if (p) ui.turn(p[0], p[1]);
          } else ui.endTurn();
          if (pressed('trigger') && choice) send(choice);
-      } else if (pressed('trigger') && choice && !grab && !input.closed) send(choice);
+      } else if (g.mode === 'POWER' && g.tail && input.closed) ui.squeeze(b.trigger);
+      else if (pressed('trigger') && choice && !grab && !input.closed) send(choice);
       else if (movable(g)) {
-         if (pressed('grip')) {
-            if (role === 'B') grab = { start: hand, claw: input.claw.slice() };
+         if (pressed('grip') || (role !== 'A' && b.grip && !grab)) {
+            if (role === 'C') grab = { start: hand, drone: input.drone.slice() };
+            else if (role === 'B') grab = { start: hand, claw: input.claw.slice() };
             else if (cg.distance(hand, cg.mTransform(station('A'), [0.235, 1.155, -0.478])) < 0.115)
                grab = { start: hand };
          }
@@ -184,9 +207,11 @@ export const init = async (model, ctx = {}) => {
             // Grip stores a starting point. Only the movement since then counts.
             const d = cg.subtract(hand, grab.start);
             if (role === 'A') ui.lever((-Math.sin(yaw.A) * d[0] - Math.cos(yaw.A) * d[2]) / 0.16);
+            else if (role === 'C')
+               input.drone = droneTarget([-0.4, grab.drone[1] + 1.4 * d[1], grab.drone[2] + 2 * d[2]]);
             else input.claw = target(g, cg.add(grab.claw, [2 * d[0], 1.3 * d[1], 2 * d[2]]));
          }
-         if (role === 'B') ui.squeeze(b.trigger);
+         if (role === 'B' || role === 'C') ui.squeeze(b.trigger);
       }
       old = b;
    }
@@ -247,7 +272,7 @@ export const init = async (model, ctx = {}) => {
          };
          if (!transition) controllerInput(pose, dt);
       }
-      if (!vr) ui.keyboard(dt);
+      if (!vr && !transition) ui.keyboard(dt);
       beam.isEnabled = vr && ready;
       if (!beam.isEnabled) beam.update();
       if (model.time > input.pressEnd) input.press = null;
@@ -256,7 +281,7 @@ export const init = async (model, ctx = {}) => {
          if (input.lever < 0.2) input.fired = false;
       }
       if (!ready || transition > 0 || g.rebind) dt = 0;
-      if (g.delay > 0) {
+      if (g.delay > 0 && active(g)) {
          g.delay = Math.max(0, g.delay - dt);
          dt = 0;
       }
@@ -264,7 +289,7 @@ export const init = async (model, ctx = {}) => {
          g.time += 60 * dt;
          while (g.time >= 1) {
             g.time--;
-            g.world = stepGate(g.world, null, input, true);
+            input.rehearsal = stepGate(input.rehearsal || g.world, null, input, true);
             input.actions = [];
          }
       }
@@ -278,6 +303,8 @@ export const init = async (model, ctx = {}) => {
                push: input.push,
                claw: input.claw.slice(),
                actions: input.actions,
+               drone: input.drone,
+               beamHeld: input.closed,
                wave: g.world.tick + 1 - g.wave,
                pose,
             };
@@ -285,7 +312,10 @@ export const init = async (model, ctx = {}) => {
             input.push = false;
             for (const event of advance(g, record)) {
                if (sound[event] && resonance) playSoundAtPosition(sound[event], position(head));
-               if (vr && ['LOCK', 'GRAB', 'SEND', 'LEAVE', 'PULL', 'CLEAR'].includes(event)) {
+               if (
+                  vr &&
+                  ['LOCK', 'GRAB', 'SEND', 'LEAVE', 'PULL', 'CLEAR', 'LINK', 'SEAT', 'POWER_ON'].includes(event)
+               ) {
                   const right = Array.from(clay.xrFrame.session.inputSources).find(
                      (s) => s.handedness === 'right'
                   );
@@ -294,7 +324,10 @@ export const init = async (model, ctx = {}) => {
             }
          }
       }
-      const w = g.mode === 'READY B' && mission === 1 ? { ...g.world, claw: input.claw } : g.world;
+      let w = g.world;
+      if (g.mode === 'READY B')
+         w = mission === 2 ? input.rehearsal || w : { ...w, claw: input.claw, closed: input.closed };
+      if (g.mode === 'READY C') w = { ...w, drone: input.drone, beamHeld: input.closed };
       const frozen = g.mode === 'PAUSED',
          watch = frozen && g.dial;
       input.viewing = frozen || g.mode === 'REPLAY' || g.mode === 'DEMO';

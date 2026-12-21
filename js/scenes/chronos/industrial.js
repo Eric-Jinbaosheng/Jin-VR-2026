@@ -1,5 +1,5 @@
 // Repeated bulkheads and work lights, built with the same shapes as the rover.
-import { box, part, pi, orange, steel, dark, white, cyan } from './bay.js';
+import { box, part, pi, orange, steel, white, cyan } from './bay.js';
 export const ink = [0.005, 0.009, 0.018],
    hull = [0.04, 0.066, 0.105],
    iron = [0.077, 0.105, 0.157],
@@ -13,7 +13,7 @@ export const ink = [0.005, 0.009, 0.018],
 export function lamp(p, x, y, z, w, h, c) {
    box(p, x, y, z, w + 0.028, h + 0.02, 0.02, ink);
    const light = box(p, x, y, z + 0.022, w, h, 0.006, c);
-   const glow = box(p, x, y, z + 0.024, w + 0.014, h + 0.013, 0.006, c).opacity(0.17);
+   const glow = box(p, x, y, z + 0.024, w + 0.019, h + 0.016, 0.006, c).opacity(0.2);
    return (color) => {
       light.color(color);
       glow.color(color);
