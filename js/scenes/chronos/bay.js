@@ -107,7 +107,7 @@ function room(root) {
    };
 }
 
-function rail(root) {
+export function rail(root, portEnabled = true) {
    box(root, 0, 0.435, 0, 2.77, 0.105, 0.34, dark);
    box(root, 0, 0.542, 0, 2.77, 0.016, 0.36, gray);
    for (let x = -2.4; x < 2.5; x += 0.6) box(root, x, 0.2, 0, 0.083, 0.2, 0.23, steel);
@@ -119,6 +119,11 @@ function rail(root) {
       for (let i = 0; i < 14; i++)
          lights.push(box(root, 2.47 - i * 0.38, 0.46, s * 0.346, 0.149, 0.01, 0.01, steel));
    }
+   if (!portEnabled)
+      return (w) => {
+         for (let i = 0; i < lights.length; i++)
+            lights[i].color(Math.abs(w.x - 2.47 + (i % 14) * 0.38) < 0.39 ? cyan : steel);
+      };
    const port = root
       .add()
       .move(2.62, 1.3, 0)
@@ -146,7 +151,7 @@ function rail(root) {
    };
 }
 
-function rover(root) {
+export function rover(root, detailed = false) {
    const car = root.add(),
       wheels = [];
    box(car, 0, -0.017, 0, 0.377, 0.002, 0.185, dark).opacity(0.55);
@@ -193,6 +198,23 @@ function rover(root) {
             .turnY((i * pi) / 2 + pi / 4)
             .add('cube')
       );
+   if (detailed) {
+      for (const s of [-1, 1]) {
+         const front = car.add().turnY((s * pi) / 2);
+         box(front, 0, 0.21, 0.398, 0.184, 0.055, 0.012, dark);
+         box(front, 0, 0.142, 0.38, 0.142, 0.028, 0.018, steel);
+         for (let i = -2; i <= 2; i++) box(front, i * 0.033, 0.205, 0.412, 0.011, 0.019, 0.004, black);
+         for (const j of [-1, 1]) {
+            box(front, j * 0.162, 0.253, 0.4, 0.048, 0.025, 0.008, steel);
+            box(front, j * 0.162, 0.254, 0.41, 0.04, 0.012, 0.006, [4, 2, 0.6]);
+            box(front, j * 0.16, 0.31, 0.39, 0.05, 0.01, 0.005, orange);
+         }
+      }
+      for (const { spin } of wheels) {
+         for (let i = 0; i < 6; i++)
+            face(spin, 0.042 * Math.cos((i * pi) / 3), 0.042 * Math.sin((i * pi) / 3), 0.081, 0.006, 0.003, black);
+      }
+   }
    const ghost = root.add();
    for (let s of [-1, 1]) {
       box(ghost, 0, 0.903, s * 0.235, 0.39, 0.003, 0.003, cyan);
@@ -223,19 +245,30 @@ function rover(root) {
             .scale(0.03, 0.016, 0.021)
             .color(loaded ? green : orange)
             .dull();
-      ghost.identity().scale(freeze && w.late !== undefined && w.x > 0.36 ? 1 : 0);
+      ghost
+         .identity()
+         .move(w.practiceX ?? 0, 0, 0)
+         .scale(w.practiceX != null || (freeze && w.late !== undefined && w.x > 0.36) ? 1 : 0);
+      if (detailed)
+         car.identity()
+            .move(w.x, 0.58, 0)
+            .scale(w.practiceX != null ? 0 : 1);
       cross
          .identity()
          .move(0, 0.724, role === 'B' ? 0.31 : -0.31)
-         .scale(freeze && w.error ? 1 : 0);
+         .scale(freeze && w.error && !detailed ? 1 : 0);
    };
 }
 
-function robot(root) {
-   for (const [x, z, r] of [
-      [1, 0.49, 0.157],
-      [0.66, -0.48, 0.128],
-   ]) {
+export function robot(root, mission = 1) {
+   const gate = mission === 2;
+   const base = gate ? [-0.11, 1.1, 0.79] : [1, 1.1, 0.48];
+   for (const [x, z, r] of mission !== 1
+      ? [[base[0], base[2], 0.15]]
+      : [
+           [1, 0.49, 0.157],
+           [0.66, -0.48, 0.128],
+        ]) {
       disk(root, x, 0.43, z, r * 0.84, 0.43, steel);
       disk(root, x, 0.85, z, r, 0.077, white);
       disk(root, x, 0.94, z, r * 0.94, 0.03, dark);
@@ -250,8 +283,28 @@ function robot(root) {
       disk(cell, 0, 0.14 + s * 0.093, 0, 0.062, 0.006, [4, 2, 0.4]);
       box(cell, 0.016, 0.14, 0.058 * s, 0.008, 0.09, 0.001, [4, 2, 0.4]);
    }
-   const base = [1, 1.1, 0.48],
-      joints = [];
+   if (mission !== 1) {
+      for (let i = 0; i < 6; i++)
+         box(cell.add().turnY((pi * i) / 3), 0, 0.14, 0.059, 0.003, 0.098, 0.003, [4, 1.7, 0.32]);
+      disk(cell, 0, 0.14, 0, 0.082, 0.105, [3, 0.42, 0.02]).opacity(0.14);
+      box(root, base[0], 0.62, base[2], 0.169, 0.178, 0.16, white);
+      box(root, base[0], 0.48, base[2], 0.197, 0.054, 0.185, dark);
+      for (let i = -1; i <= 1; i++)
+         box(
+            root
+               .add()
+               .move(base[0] + 0.05 * i, 0.68, base[2] - 0.162)
+               .turnZ(-0.58),
+            0,
+            0,
+            0,
+            0.015,
+            0.05,
+            0.003,
+            orange
+         );
+   }
+   const joints = [];
    for (const r of [0.146, 0.13, 0.094]) {
       const j = root.add();
       joints.push(j);
@@ -267,6 +320,13 @@ function robot(root) {
       const arm = root.add();
       part(arm, 'tubeZ', [0, 0, 0], [radius * 0.76, radius * 0.76, 1], dark);
       part(arm, 'tubeZ', [0, 0, 0], [radius, radius, 0.69], white);
+      if (mission > 1) {
+         box(arm, 0, 0, 0, radius * 0.87, radius * 0.84, 0.6, [0.72, 0.69, 0.64]);
+         for (const side of [-1, 1]) {
+            box(arm, side * radius * 0.88, 0, 0, 0.004, radius * 0.42, 0.44, [0.47, 0.51, 0.58]);
+            face(arm, 0, 0, side * 0.55, radius * 1.04, 0.012, dark);
+         }
+      }
       for (const s of [-1, 1]) face(arm, 0, 0, 0.65 * s, radius * 1.01, 0.025, orange);
       return (a, b) =>
          arm
@@ -280,12 +340,16 @@ function robot(root) {
    const claw = root.add(),
       fingers = [];
    disk(claw, 0, 0.115, 0, 0.051, 0.052, steel);
-   box(claw, 0, 0.068, 0, 0.128, 0.026, 0.053, steel);
-   box(claw, 0, 0.068, 0, 0.128, 0.006, 0.054, orange);
+   box(claw, 0, 0.068, 0, gate ? 0.095 : 0.128, 0.026, 0.053, steel);
+   box(claw, 0, 0.068, 0, gate ? 0.095 : 0.128, 0.006, 0.054, orange);
    for (let s of [-1, 1]) {
       const finger = claw.add();
       fingers.push(finger);
       box(finger, 0, 0.01, 0, 0.016, 0.048, 0.04, white);
+      if (gate) {
+         box(finger, -0.011 * s, -0.034, 0, 0.019, 0.008, 0.038, dark);
+         face(finger, 0, 0.031, 0.042, 0.012, 0.004, dark);
+      }
       box(finger, -0.015 * s, 0, 0, 0.007, 0.02, 0.036, black);
    }
    const guide = root.add('ringY').color(cyan).dull();
@@ -293,7 +357,9 @@ function robot(root) {
       const [x, y, z] = w.claw;
       const wrist = [x, y + 0.17, z];
       // A sliding elbow. The two tubes stretch between the three visible joints.
-      const elbow = [0.73 + 0.28 * x, 1.65 + 0.35 * (y - 1.25), 0.31 + 0.44 * z];
+      const elbow = gate
+         ? [0.025 + 0.17 * x, 1.8 + 0.21 * (y - 1.25), 0.7]
+         : [0.73 + 0.28 * x, 1.65 + 0.35 * (y - 1.25), 0.31 + 0.44 * z];
       upper(base, elbow);
       lower(elbow, wrist);
       const points = [base, elbow, wrist];
@@ -301,12 +367,18 @@ function robot(root) {
          joints[i]
             .identity()
             .move(points[i])
-            .turnY(Math.atan2(0.48 - z, 1 - x) * -0.58);
-      claw.identity().move(w.claw);
-      const space = w.closed || w.owner === 'GRIPPER' ? 0.083 : 0.116;
+            .turnY(gate ? -0.25 : Math.atan2(0.48 - z, 1 - x) * -0.58);
+      claw
+         .identity()
+         .move(w.claw)
+         .turnY(gate ? pi / 2 : 0);
+      const space = gate ? (w.closed ? 0.049 : 0.085) : w.closed || w.owner === 'GRIPPER' ? 0.083 : 0.116;
       fingers[0].identity().move(-space, 0, 0);
       fingers[1].identity().move(space, 0, 0);
-      cell.identity().move(cellPosition(w));
+      cell
+         .identity()
+         .move(cellPosition(w))
+         .scale(w.practiceX != null ? 0 : 1);
       guide
          .identity()
          .move(x, 0.985, z)

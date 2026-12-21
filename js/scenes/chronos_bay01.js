@@ -1,8 +1,10 @@
-// CHRONOS / Bay 01. One course scene, one animation loop.
+// CHRONOS / Three bays. One course scene, one animation loop.
 import * as cg from '../render/core/cg.js';
 import { ControllerBeam, controllerMatrix, buttonState, joyStickState } from '../render/core/controllerInput.js';
 import { loadSound, playSoundAtPosition, resonance } from '../util/positional-audio.js';
-import { action, advance, game, home, pause, seek, target } from './chronos/game.js';
+import { action, active, advance, game, movable, pause, seek, target } from './chronos/campaign.js';
+import { stepGate } from './chronos/gate.js';
+import { buildGate } from './chronos/gateBay.js';
 import { buildBay, eye, yaw, station } from './chronos/bay.js';
 import { operators, desktopPose } from './chronos/operators.js';
 import { controls } from './chronos/controls.js';
@@ -16,12 +18,12 @@ export const onReload = async (scene, model, ctx) => {
 
 export const init = async (model, ctx = {}) => {
    model._chronosCleanup?.();
-   const g = ctx.game || game();
+   const g = (ctx.version === 2 && ctx.game) || game();
+   ctx.version = 2;
    ctx.game = g;
    pause(g);
-   const root = model.add(),
-      draw = buildBay(root),
-      people = operators(root);
+   const root = model.add();
+   let draw, people, ui, mission;
    const beam = new ControllerBeam(model, 'right');
    const veil = model.add('square').color(0, 0, 0).dull();
    const sound = {};
@@ -33,6 +35,11 @@ export const init = async (model, ctx = {}) => {
       MISS: 'c3',
       LOCK: 'g5',
       DELIVER: 'c6',
+      PULL: 'c4',
+      OPEN: 'g4',
+      ENTER: 'd4',
+      CLEAR: 'g5',
+      GATE_COMPLETE: 'c6',
    }))
       loadSound('media/sound/pianoNotes/' + note + '.mp3', (buffer) => (sound[event] = buffer));
 
@@ -44,7 +51,7 @@ export const init = async (model, ctx = {}) => {
       grab,
       waiting = true,
       tracked = false;
-   const input = { claw: home.slice(), lever: 0, actions: [], push: false, closed: false };
+   const input = { claw: g.world.claw.slice(), lever: 0, actions: [], push: false, closed: false };
    function send(id) {
       if (transition > 0) return;
       if (id === 'center') {
@@ -55,14 +62,17 @@ export const init = async (model, ctx = {}) => {
          input.press = g.role;
          input.pressEnd = model.time + 0.16;
       }
-      if (id === 'confirm' && g.mode === 'READY B') g.practice = input.claw;
+      if (id === 'confirm' && g.mode === 'READY B' && mission === 1) g.practice = input.claw;
       action(g, id);
-      if (g.role !== role) transition = 0.36;
+      if (mission !== g.mission) mount();
+      else if (g.role !== role) transition = 0.36;
       if (g.controlsChanged) resetInput();
    }
    function resetInput() {
       input.claw = (g.practice || g.world.claw).slice();
       input.closed = false;
+      input.bound = false;
+      ui?.reset();
       input.lever = 0;
       input.held = false;
       input.fired = false;
@@ -74,7 +84,30 @@ export const init = async (model, ctx = {}) => {
       g.controlsChanged = false;
       g.practice = null;
    }
-   const ui = controls(g, root, people, input, send);
+   // Clay allocates a texture channel for each textBox. Release just the room's
+   // channels before constructing the next set of signs and watch displays.
+   let roomChannels = [];
+   function unmount() {
+      ui?.remove();
+      if (window.txtrChannel) window.txtrChannel = window.txtrChannel.filter((c) => !roomChannels.includes(c));
+      roomChannels = [];
+   }
+   function mount() {
+      unmount();
+      const used = window.txtrChannel?.slice() || [];
+      root.clear();
+      mission = g.mission;
+      role = g.role;
+      frame = null;
+      eye.B = mission === 2 ? [-0.42, 1.55, 1.88] : [-0.57, 1.55, 1.6];
+      yaw.B = mission === 2 ? -0.46 : Math.atan2(-0.51, 1.6);
+      draw = mission === 1 ? buildBay(root) : buildGate(root);
+      people = operators(root, g);
+      ui = controls(g, root, people, input, send);
+      roomChannels = window.txtrChannel.filter((c) => !used.includes(c));
+      resetInput();
+   }
+   mount();
    const position = (m) => m.slice(12, 15);
 
    // Like neon_city_2099, place the room once on entering each station.
@@ -86,8 +119,8 @@ export const init = async (model, ctx = {}) => {
       if (vr) root.setMatrix(cg.mMultiply(root.getMatrix(), cg.mMultiply(origin, horizontal)));
       else {
          root.setMatrix(cg.mMultiply(root.getMatrix(), head));
-         const zoom = Math.min(1.65, innerWidth / innerHeight);
-         root.scale(zoom, zoom, 1).turnX(0.3);
+         const zoom = Math.min(mission === 1 ? 1.65 : 1.52, innerWidth / innerHeight);
+         root.scale(zoom, zoom, 1).turnX(mission === 1 ? 0.3 : 0.186);
       }
       root.turnY(-yaw[role]).move(cg.scale(eye[role], -1));
       frame = cg.mInverse(root.getGlobalMatrix());
@@ -114,6 +147,12 @@ export const init = async (model, ctx = {}) => {
          waiting = Object.values(b).some(Boolean);
          return;
       }
+      if (g.rebind || (input.bound && g.delay > 0)) {
+         if (pressed('pause')) send('pause');
+         else ui.squeeze(b.trigger);
+         old = b;
+         return;
+      }
       if (pressed('back')) send('back');
       else if (pressed('pause')) send('pause');
       else if (pressed('ok')) send('confirm');
@@ -131,7 +170,7 @@ export const init = async (model, ctx = {}) => {
          } else ui.endTurn();
          if (pressed('trigger') && choice) send(choice);
       } else if (pressed('trigger') && choice && !grab && !input.closed) send(choice);
-      else if (!g.delay && ['RECORD', 'LIVE', 'READY B'].includes(g.mode)) {
+      else if (movable(g)) {
          if (pressed('grip')) {
             if (role === 'B') grab = { start: hand, claw: input.claw.slice() };
             else if (cg.distance(hand, cg.mTransform(station('A'), [0.235, 1.155, -0.478])) < 0.115)
@@ -145,19 +184,15 @@ export const init = async (model, ctx = {}) => {
             // Grip stores a starting point. Only the movement since then counts.
             const d = cg.subtract(hand, grab.start);
             if (role === 'A') ui.lever((-Math.sin(yaw.A) * d[0] - Math.cos(yaw.A) * d[2]) / 0.16);
-            else
-               input.claw = target(
-                  cg.add(grab.claw, [2 * d[0], 1.3 * d[1], 2 * d[2]]),
-                  g.world.owner === 'GRIPPER'
-               );
+            else input.claw = target(g, cg.add(grab.claw, [2 * d[0], 1.3 * d[1], 2 * d[2]]));
          }
-         if (role === 'B' && g.mode === 'LIVE') ui.squeeze(b.trigger);
+         if (role === 'B') ui.squeeze(b.trigger);
       }
       old = b;
    }
 
    model._chronosCleanup = cleanup = () => {
-      ui.remove();
+      unmount();
       delete model._chronosCleanup;
    };
    model.animate(() => {
@@ -220,15 +255,23 @@ export const init = async (model, ctx = {}) => {
          input.lever = Math.max(0, input.lever - dt / 0.15);
          if (input.lever < 0.2) input.fired = false;
       }
-      if (!ready || transition > 0) dt = 0;
+      if (!ready || transition > 0 || g.rebind) dt = 0;
       if (g.delay > 0) {
          g.delay = Math.max(0, g.delay - dt);
          dt = 0;
       }
-      if (['RECORD', 'LIVE', 'DEMO', 'REPLAY', 'POWER'].includes(g.mode)) {
-         // At 30 frames per second, for example, take two steps per drawing.
+      if (mission === 2 && g.mode === 'READY B') {
          g.time += 60 * dt;
          while (g.time >= 1) {
+            g.time--;
+            g.world = stepGate(g.world, null, input, true);
+            input.actions = [];
+         }
+      }
+      if (active(g)) {
+         // At 30 frames per second, for example, take two steps per drawing.
+         g.time += 60 * dt;
+         while (g.time >= 1 && active(g)) {
             g.time--;
             const record = {
                lever: input.lever,
@@ -240,15 +283,18 @@ export const init = async (model, ctx = {}) => {
             };
             input.actions = [];
             input.push = false;
-            const event = advance(g, record);
-            if (sound[event] && resonance) playSoundAtPosition(sound[event], position(head));
-            if (vr && ['LOCK', 'GRAB', 'SEND', 'LEAVE'].includes(event)) {
-               const right = Array.from(clay.xrFrame.session.inputSources).find((s) => s.handedness === 'right');
-               if (right?.gamepad?.hapticActuators?.length) window.vibrate?.('right', 0.4, 30);
+            for (const event of advance(g, record)) {
+               if (sound[event] && resonance) playSoundAtPosition(sound[event], position(head));
+               if (vr && ['LOCK', 'GRAB', 'SEND', 'LEAVE', 'PULL', 'CLEAR'].includes(event)) {
+                  const right = Array.from(clay.xrFrame.session.inputSources).find(
+                     (s) => s.handedness === 'right'
+                  );
+                  if (right?.gamepad?.hapticActuators?.length) window.vibrate?.('right', 0.4, 30);
+               }
             }
          }
       }
-      const w = g.mode === 'READY B' ? { ...g.world, claw: input.claw } : g.world;
+      const w = g.mode === 'READY B' && mission === 1 ? { ...g.world, claw: input.claw } : g.world;
       const frozen = g.mode === 'PAUSED',
          watch = frozen && g.dial;
       input.viewing = frozen || g.mode === 'REPLAY' || g.mode === 'DEMO';
@@ -257,7 +303,7 @@ export const init = async (model, ctx = {}) => {
       const live =
          pose ||
          desktopPose(role, input.viewing && recorded ? recorded : { ...input, wave: w.tick - g.wave }, watch);
-      draw(w, frozen, role, role === 'B' && !frozen && ['LIVE', 'READY B'].includes(g.mode));
+      draw(w, frozen, role, role === 'B' && movable(g), g, input);
       people.draw(g, role, w, live, input, watch);
       ui.update(vr, ready);
    });
