@@ -4,7 +4,15 @@
 
 Play three jobs on one shared clock. Record your first job, switch stations, then work alongside the operator you just recorded. If you miss the handoff, rewind and change one person's actions.
 
-| 01 · The Handover | 02 · The Gate | 03 · Reactor Recovery |
+## Three-mission demo
+
+**[Watch all three missions (1:25 · 1080p MP4)](media/chronos/three-missions.mp4?raw=true)** · [中文字幕](media/chronos/three-missions.zh.srt?raw=true) · [中文操作指南](README_CHRONOS.md)
+
+[![CHRONOS gameplay highlights showing a lever push, two gate runs side by side, and the drone restoring reactor power](media/chronos/three-missions-preview.gif)](media/chronos/three-missions.mp4?raw=true)
+
+The video combines Quest 3S footage and desktop views of the same game using scripted demo inputs. At **0:50**, compare the two runs side by side. The driver repeats the same inputs. Holding the gate open one second longer lets the rear wheels clear it.
+
+| 0:04 · The Handover | 0:31 · The Gate | 0:55 · Reactor Recovery |
 | --- | --- | --- |
 | ![Loading the cell](docs/chronos/01_B_handover_actual.png) | ![Rover passing through the open gate](docs/chronos/02_gate_open_actual.png) | ![Two recorded operators and a live drone](docs/chronos/03_dual_echo_actual.png) |
 | Get the cell onto the rover. | Hold the handle until the rear wheel clears the second sensor. | Ground the rover, transfer the cell and track its moving beacon through the final lock. |
@@ -13,7 +21,7 @@ Play three jobs on one shared clock. Record your first job, switch stations, the
 
 [![Quest 3S gameplay showing the missed handover, the wristwatch rewind and the successful delivery](media/chronos/quest-preview.gif)](media/chronos/quest-demo.mp4?raw=true)
 
-**[Watch the full Quest 3S demo (38 seconds, 1080p MP4)](media/chronos/quest-demo.mp4?raw=true)** · [中文操作指南](README_CHRONOS.md)
+**[Watch the original Mission 01 demo (38 seconds, 1080p MP4)](media/chronos/quest-demo.mp4?raw=true)**
 
 The video uses the game's sample recordings and scripted controller input on a Quest 3S. At **0:26**, watch the orange lever in the lower right. The player waits for the green ring before sending the loaded rover on its way.
 
@@ -53,7 +61,7 @@ node tests/chronos_bay03.mjs
 node tests/chronos_campaign.mjs
 ```
 
-The screenshots above are from desktop Chrome. The Quest recording covers Bay 01. Bays 02 and 03 have also been exercised with simulated controllers. Physical reach, stereo visibility and performance on Quest still need a headset check.
+The stills above are from desktop Chrome. All three missions were recorded on Quest 3S with scripted inputs. Physical controller reach, stereo visibility and sustained headset performance still need hands-on testing.
 
 ---
 

@@ -1,5 +1,9 @@
 # CHRONOS · 三关操作指南
 
+**[观看三关完整演示（1 分 25 秒，1080p MP4）](media/chronos/three-missions.mp4?raw=true)** · [下载中文字幕](media/chronos/three-missions.zh.srt?raw=true)
+
+视频使用脚本控制游戏操作，结合了 Quest 3S 真机录屏和同一项目的桌面回放。00:04 看第一关推杆发车，00:31 进入第二关，00:50 分屏对比晚一秒松手的效果，00:55 看第三关如何与两个过去的自己合作。
+
 打开 [课程网站](http://localhost:2026/)，选择 **chronos_bay01**。入口名称和第一关的操作保持不变。选 **Story** 从第一关开始，成功后选 **Next** 进入下一关。选 **Missions** 可以直接进入任意一关。每关重新从 0 秒开始，前一关的动作不会带到新关。
 
 | 关卡 | 先录什么 | 再做什么 | Demo 中按 J 回到 |
